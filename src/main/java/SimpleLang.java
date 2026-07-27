@@ -1,5 +1,7 @@
+import main.ast.core.Program;
 import main.grammar.SimpleLangLexer;
 import main.grammar.SimpleLangParser;
+import main.visitor.PrintVisitor;
 import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CharStreams;
@@ -12,7 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Parser-only command-line entry point for phase one. */
+/** Parser and AST command-line entry point for phase two. */
 public final class SimpleLang {
     private SimpleLang() {}
 
@@ -24,16 +26,21 @@ public final class SimpleLang {
     }
 
     static int run(String[] args) {
-        int sourceIndex = args.length > 0 && "--parse-only".equals(args[0]) ? 1 : 0;
-        if (args.length - sourceIndex != 1) {
-            System.err.println("Usage: java SimpleLang [--parse-only] <source.mol>");
+        String mode = args.length > 0 && args[0].startsWith("--") ? args[0] : "--print-ast";
+        int sourceIndex = mode.equals("--print-ast") && (args.length == 1 || !args[0].startsWith("--")) ? 0 : 1;
+        if (!(mode.equals("--parse-only") || mode.equals("--print-ast"))
+                || args.length - sourceIndex != 1) {
+            System.err.println("Usage: java SimpleLang [--parse-only|--print-ast] <source.mol>");
             return 2;
         }
         try {
-            List<String> errors = parse(Path.of(args[sourceIndex]));
-            if (!errors.isEmpty()) {
-                errors.forEach(System.err::println);
+            ParseResult result = parse(Path.of(args[sourceIndex]));
+            if (!result.errors().isEmpty()) {
+                result.errors().forEach(System.err::println);
                 return 1;
+            }
+            if (mode.equals("--print-ast")) {
+                new PrintVisitor().visit(result.program());
             }
             return 0;
         } catch (IOException exception) {
@@ -42,7 +49,7 @@ public final class SimpleLang {
         }
     }
 
-    private static List<String> parse(Path source) throws IOException {
+    private static ParseResult parse(Path source) throws IOException {
         CollectingErrorListener errors = new CollectingErrorListener();
         CharStream reader = CharStreams.fromPath(source);
         SimpleLangLexer lexer = new SimpleLangLexer(reader);
@@ -51,9 +58,11 @@ public final class SimpleLang {
         SimpleLangParser parser = new SimpleLangParser(new CommonTokenStream(lexer));
         parser.removeErrorListeners();
         parser.addErrorListener(errors);
-        parser.program();
-        return List.copyOf(errors.messages);
+        Program program = parser.program().programRet;
+        return new ParseResult(program, List.copyOf(errors.messages));
     }
+
+    private record ParseResult(Program program, List<String> errors) {}
 
     private static final class CollectingErrorListener extends BaseErrorListener {
         private final List<String> messages = new ArrayList<>();

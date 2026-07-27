@@ -1,7 +1,7 @@
-.PHONY: help setup generate build run test verify clean all
+.PHONY: help setup generate build run parse ast test verify clean all
 
 help:
-	@printf '%s\n' 'make setup   Prepare external tools' 'make generate Generate ANTLR sources' 'make build   Compile the parser' 'make run FILE=path Parse one MOL file' 'make test    Run parser tests' 'make verify  Run all available checks' 'make clean   Remove generated files'
+	@printf '%s\n' 'make setup   Prepare external tools' 'make generate Generate ANTLR sources' 'make build   Compile the parser and AST model' 'make parse FILE=path Validate syntax' 'make ast FILE=path Print the AST summary' 'make test    Run parser and AST tests' 'make verify  Run all available checks' 'make clean   Remove generated files'
 
 setup:
 	./scripts/setup.sh
@@ -12,9 +12,15 @@ generate:
 build:
 	./scripts/build.sh
 
-run: build
+run: ast
+
+parse: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
 	java -cp build/classes:.tools/antlr-4.13.1-complete.jar SimpleLang --parse-only "$(FILE)"
+
+ast: build
+	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
+	java -cp build/classes:.tools/antlr-4.13.1-complete.jar SimpleLang --print-ast "$(FILE)"
 
 test:
 	./scripts/test.sh

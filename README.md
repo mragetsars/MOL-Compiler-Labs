@@ -4,24 +4,33 @@
 
 ## Overview
 
-This repository begins with the lexical and syntax-analysis phase of a compiler for the MOL educational language. The first phase defines the grammar with ANTLR and validates the supplied source programs without syntax errors.
+The second project phase extends the ANTLR front end with a typed abstract syntax tree and a visitor infrastructure. MOL source files are parsed directly into AST nodes, and `PrintVisitor` produces a deterministic structural summary used by the supplied regression fixtures.
 
 ## Objectives
 
-- Define the MOL lexical and syntactic grammar.
-- Generate a Java lexer and parser with ANTLR 4.13.1.
-- Provide a reproducible parser build and smoke-test workflow.
+- Preserve syntax validation from phase one.
+- Construct modules, structs, fields, methods, statements, expressions, and types as AST nodes.
+- Traverse the AST through a reusable visitor interface.
+- Compare printed AST summaries with eight reference outputs.
+
+## Architecture
+
+```text
+MOL source → ANTLR lexer/parser → AST nodes → PrintVisitor → structural summary
+```
 
 ## Repository structure
 
 ```text
 MOL-Compiler-Labs/
-├── src/main/antlr/       # Authoritative MOL grammar
-├── src/main/java/        # Parser command-line entry point
-├── tests/parser/cases/   # Valid syntax fixtures from phase one
-├── scripts/              # Setup, parser generation, build, test, and cleanup
-├── Makefile              # Stable task-runner interface
-└── README.md             # Project overview and commands
+├── src/main/antlr/          # Grammar with embedded AST construction actions
+├── src/main/java/main/ast/  # Typed AST hierarchy
+├── src/main/java/main/visitor/ # Visitor interfaces and AST printer
+├── tests/parser/cases/      # Phase-one syntax fixtures
+├── tests/ast/               # AST fixtures and reference summaries
+├── scripts/                 # Reproducible build and test commands
+├── Makefile                 # User-facing task interface
+└── README.md                # Project overview and commands
 ```
 
 ## Getting started
@@ -30,14 +39,14 @@ MOL-Compiler-Labs/
 make setup
 make build
 make test
-make run FILE=tests/parser/cases/sample1.mol
+make ast FILE=tests/ast/cases/sample1.mol
 ```
 
 JDK 17 or newer, Python 3, Bash, and either `curl` or `wget` are required.
 
 ## Verification and testing
 
-`make test` regenerates the ANTLR sources, compiles the parser with Java lint checks, and parses every phase-one fixture. A successful run reports five passing parser cases.
+`make test` validates all phase-one parser fixtures and compares the eight AST summaries byte-for-byte with their expected outputs.
 
 ## Status
 
