@@ -10,7 +10,7 @@ MANIFEST="$ROOT/build/manifest.mf"
 command -v java >/dev/null 2>&1 || { echo "error: java was not found" >&2; exit 2; }
 command -v javac >/dev/null 2>&1 || { echo "error: javac was not found" >&2; exit 2; }
 command -v jar >/dev/null 2>&1 || { echo "error: jar was not found" >&2; exit 2; }
-[[ -f "$ANTLR" ]] || "$ROOT/scripts/setup.sh"
+[[ -f "$ANTLR" ]] || bash "$ROOT/scripts/setup.sh"
 
 JAVAC_VERSION="$(javac -version 2>&1 | awk '{print $2}')"
 JAVAC_MAJOR="${JAVAC_VERSION%%.*}"
@@ -22,7 +22,7 @@ if [[ ! "$JAVAC_MAJOR" =~ ^[0-9]+$ ]] || (( JAVAC_MAJOR < 17 )); then
     exit 2
 fi
 
-"$ROOT/scripts/generate_parser.sh" >/dev/null
+bash "$ROOT/scripts/generate_parser.sh" >/dev/null
 rm -rf "$CLASSES"
 mkdir -p "$CLASSES"
 mapfile -d '' SOURCES < <(

@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Normalize shell script permissions
+        run: chmod +x scripts/*.sh
+
       - name: Prepare compiler tools
         run: make setup
 
