@@ -1,0 +1,10 @@
+struct Pair begin
+    public int left;
+    public int right;
+end
+
+module Main begin
+    public void main() begin
+        Pair pair = Pair(1);
+    end
+end

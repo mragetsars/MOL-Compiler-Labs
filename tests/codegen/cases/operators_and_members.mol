@@ -1,0 +1,47 @@
+struct Inner begin
+    public int value;
+end
+
+struct Outer begin
+    public Inner inner;
+    public bool enabled;
+
+    public int get() begin
+        if (this.enabled) return this.inner.value;
+        else return -1;
+    end
+end
+
+module Main begin
+    public Inner(6) preset;
+
+    private int choose(int value) begin
+        if (value <= 0 or value != 3) return -value;
+        else return value;
+    end
+
+    public int choose(double value) begin
+        return 99;
+    end
+
+    public void sink(int value) begin
+        output value;
+    end
+
+    public void main() begin
+        Inner inner = Inner(8);
+        Outer outer = Outer(inner, true);
+        output outer.get();
+        outer.inner.value = 12;
+        output outer.get();
+        output this.choose(3);
+        output this.choose(4);
+        output this.choose(1.0e0);
+        this.sink(5);
+        mut bool logic = not false and (1 < 2) or false;
+        output logic;
+        output 10 - 3;
+        output 5 >= 5;
+        output this.preset.value;
+    end
+end

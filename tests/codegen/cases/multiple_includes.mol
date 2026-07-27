@@ -1,0 +1,18 @@
+module First begin
+    public int first() begin
+        return 11;
+    end
+end
+
+module Second begin
+    public int second() begin
+        return 22;
+    end
+end
+
+module Main includes First, Second begin
+    public void main() begin
+        output this.first();
+        output this.second();
+    end
+end

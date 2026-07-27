@@ -1,0 +1,11 @@
+module A begin end
+module B includes A begin end
+module C includes B begin end
+module Main begin
+    public int pick(A x) begin return 1; end
+    public int pick(B x) begin return 2; end
+    public void main() begin
+        C c = C();
+        output this.pick(c);
+    end
+end

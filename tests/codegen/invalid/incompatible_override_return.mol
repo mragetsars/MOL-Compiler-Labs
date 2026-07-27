@@ -1,0 +1,15 @@
+module Base begin
+    public int value() begin
+        return 1;
+    end
+end
+
+module Main includes Base begin
+    public double value() begin
+        return 2.0e0;
+    end
+
+    public void main() begin
+        output 0;
+    end
+end

@@ -1,7 +1,7 @@
-.PHONY: help setup generate build run parse ast check test verify clean all
+.PHONY: help setup generate build run parse ast check compile assemble test verify clean all
 
 help:
-	@printf '%s\n' 'make setup   Prepare external tools' 'make generate Generate ANTLR sources' 'make build   Compile the compiler front end' 'make parse FILE=path Validate syntax' 'make ast FILE=path Print the AST summary' 'make check FILE=path Run semantic analysis' 'make test    Run AST and semantic tests' 'make verify  Run all available checks' 'make clean   Remove generated files'
+	@printf '%s\n' 'make setup   Prepare external tools' 'make generate Generate ANTLR sources' 'make build   Compile the compiler' 'make parse FILE=path Validate syntax' 'make ast FILE=path Print the AST summary' 'make check FILE=path Run semantic analysis' 'make compile FILE=path Generate Jasmin source' 'make run FILE=path Compile and execute on the JVM' 'make test    Run the complete regression suite' 'make verify  Require Jasmin/JVM integration tests' 'make clean   Remove generated files'
 
 setup:
 	./scripts/setup.sh
@@ -11,8 +11,6 @@ generate:
 
 build:
 	./scripts/build.sh
-
-run: check
 
 parse: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
@@ -26,10 +24,22 @@ check: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
 	java -cp build/classes:.tools/antlr-4.13.1-complete.jar SimpleLang --check "$(FILE)"
 
+compile: build
+	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
+	./scripts/compile.sh "$(FILE)" "$(or $(OUT),build/generated)"
+
+assemble:
+	./scripts/assemble.sh "$(or $(OUT),build/generated)"
+
+run:
+	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
+	./scripts/run.sh "$(FILE)" "$(or $(OUT),build/run)"
+
 test:
 	./scripts/test.sh
 
-verify: test
+verify:
+	python3 tests/codegen/run_tests.py --require-jasmin
 
 clean:
 	./scripts/clean.sh

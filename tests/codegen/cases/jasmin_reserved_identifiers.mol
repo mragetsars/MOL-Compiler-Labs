@@ -1,0 +1,14 @@
+struct inner begin
+    public int iadd;
+
+    public int method() begin
+        return this.iadd;
+    end
+end
+
+module Main begin
+    public void main() begin
+        inner value = inner(9);
+        output value.method();
+    end
+end

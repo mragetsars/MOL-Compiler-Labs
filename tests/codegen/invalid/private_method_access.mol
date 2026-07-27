@@ -1,0 +1,12 @@
+module Secret begin
+    private int hidden() begin
+        return 7;
+    end
+end
+
+module Main begin
+    public void main() begin
+        Secret secret = Secret();
+        output secret.hidden();
+    end
+end

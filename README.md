@@ -2,8 +2,8 @@
 
 > **Programming Languages and Compilers — Four-phase educational compiler project**
 
-This revision implements the third development phase: parsing, typed AST construction, symbol resolution, type checking, definite-initialization checks, access control, and reachability diagnostics for MOL programs.
+This revision implements the fourth development phase. MOL source files are parsed into a typed AST and translated into Jasmin assembly, assembled into JVM class files, verified, and executed through a regression-tested toolchain.
 
 ## Current phase
 
-Use `make check FILE=path/to/program.mol` to run semantic analysis. The complete repository documentation is added after the final compiler pipeline is integrated.
+Use `make run FILE=examples/sample.mol` for the end-to-end code-generation demonstration. The final integrated revision adds semantic gating, regression fixes, and complete repository documentation.

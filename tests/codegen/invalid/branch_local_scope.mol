@@ -1,0 +1,7 @@
+module Main begin
+    public void main() begin
+        if (true)
+            mut int hidden = 1;
+        output hidden;
+    end
+end

@@ -1,0 +1,5 @@
+module Main begin
+    public void main() begin
+        if (1) output 1;
+    end
+end

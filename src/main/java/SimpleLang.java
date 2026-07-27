@@ -1,6 +1,8 @@
 import main.ast.core.Program;
 import main.grammar.SimpleLangLexer;
 import main.grammar.SimpleLangParser;
+import main.visitor.CodeGenerationException;
+import main.visitor.CodeGenerator;
 import main.visitor.PrintVisitor;
 import main.visitor.SemanticAnalyzer;
 import org.antlr.v4.runtime.BaseErrorListener;
@@ -12,10 +14,11 @@ import org.antlr.v4.runtime.Recognizer;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Command-line entry point for parsing, AST inspection, and semantic analysis. */
+/** Command-line entry point for the phase-four MOL compiler. */
 public final class SimpleLang {
     private SimpleLang() {}
 
@@ -27,19 +30,36 @@ public final class SimpleLang {
     }
 
     static int run(String[] args) {
-        String mode = args.length > 0 && args[0].startsWith("--") ? args[0] : "--check";
-        int sourceIndex = args.length > 0 && args[0].startsWith("--") ? 1 : 0;
-        if (!(mode.equals("--parse-only") || mode.equals("--print-ast") || mode.equals("--check"))
-                || args.length - sourceIndex != 1) {
-            System.err.println("Usage: java SimpleLang [--parse-only|--print-ast|--check] <source.mol>");
+        if (args.length == 0) {
+            printUsage();
             return 2;
         }
 
+        String mode = args[0].startsWith("--") ? args[0] : "--compile";
+        int sourceIndex = args[0].startsWith("--") ? 1 : 0;
+        int remaining = args.length - sourceIndex;
+        if ((mode.equals("--compile") && (remaining < 1 || remaining > 2))
+                || (!mode.equals("--compile") && remaining != 1)
+                || !(mode.equals("--compile") || mode.equals("--parse-only")
+                    || mode.equals("--print-ast") || mode.equals("--check"))) {
+            printUsage();
+            return 2;
+        }
+
+        Path source = Paths.get(args[sourceIndex]).toAbsolutePath().normalize();
+        Path output = remaining == 2
+                ? Paths.get(args[sourceIndex + 1]).toAbsolutePath().normalize()
+                : Paths.get("codeGenOutput").toAbsolutePath().normalize();
+
         try {
-            ParseResult result = parse(Path.of(args[sourceIndex]));
+            ParseResult result = parse(source);
             if (!result.errors().isEmpty()) {
-                result.errors().forEach(System.err::println);
+                System.err.println("Compilation failed due to syntax errors:");
+                result.errors().forEach(message -> System.err.println("  " + message));
                 return 1;
+            }
+            if (mode.equals("--parse-only")) {
+                return 0;
             }
             if (mode.equals("--print-ast")) {
                 new PrintVisitor().visit(result.program());
@@ -51,9 +71,20 @@ public final class SimpleLang {
                 analyzer.printDiagnostics();
                 return analyzer.hasErrors() ? 1 : 0;
             }
+
+            CodeGenerator generator = new CodeGenerator(output);
+            generator.visit(result.program());
+            System.out.println("Generated Jasmin files:");
+            generator.getGeneratedFiles().forEach(file -> System.out.println("  " + file));
             return 0;
         } catch (IOException exception) {
             System.err.println("I/O error: " + exception.getMessage());
+            return 1;
+        } catch (CodeGenerationException exception) {
+            System.err.println("Code generation error: " + exception.getMessage());
+            return 1;
+        } catch (RuntimeException exception) {
+            System.err.println("Compiler failure: " + exception.getMessage());
             return 1;
         }
     }
@@ -69,6 +100,11 @@ public final class SimpleLang {
         parser.addErrorListener(errors);
         Program program = parser.program().programRet;
         return new ParseResult(program, List.copyOf(errors.messages));
+    }
+
+    private static void printUsage() {
+        System.err.println("Usage: java SimpleLang [--parse-only|--print-ast|--check] <source.mol>");
+        System.err.println("   or: java SimpleLang <source.mol> [output-directory]");
     }
 
     private record ParseResult(Program program, List<String> errors) {}

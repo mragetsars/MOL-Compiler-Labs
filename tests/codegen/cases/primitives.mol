@@ -1,0 +1,16 @@
+module Main begin
+    public double average(double a, double b) begin
+        return (a + b) / 2.0e0;
+    end
+
+    public void main() begin
+        mut int i = 7;
+        mut float f = 2.5;
+        mut double d = this.average(i, f);
+        mut bool ok = d > 4.0e0 and not false;
+        mut char c = 'A';
+        output d;
+        output ok;
+        output c;
+    end
+end

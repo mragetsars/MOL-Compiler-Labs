@@ -1,0 +1,8 @@
+module Base begin
+end
+
+module Main includes Base, Base begin
+    public void main() begin
+        output 0;
+    end
+end

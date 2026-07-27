@@ -1,0 +1,9 @@
+module Main begin
+    public int sign(int value) begin
+        if (value > 0) return 1;
+    end
+
+    public void main() begin
+        output 0;
+    end
+end

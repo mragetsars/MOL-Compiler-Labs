@@ -1,0 +1,21 @@
+module Main begin
+    public int choose(int value) begin
+        if (value > 0) begin
+            return value;
+            output 999;
+        end else begin
+            return 0;
+        end
+        output 888;
+    end
+
+    public void main() begin
+        mut int value = 1;
+        if (true) begin
+            mut int value = 2;
+            output value;
+        end
+        output value;
+        output this.choose(5);
+    end
+end

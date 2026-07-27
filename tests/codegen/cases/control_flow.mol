@@ -1,0 +1,17 @@
+module Main begin
+    public void main() begin
+        mut int sum = 0;
+        for (mut int i = 0; i < 5; i = i + 1) begin
+            if (i == 3) continue
+            sum = sum + i;
+        end
+        output sum;
+
+        mut int j = 0;
+        while (j < 5) begin
+            j = j + 1;
+            if (j == 2) break
+        end
+        output j;
+    end
+end

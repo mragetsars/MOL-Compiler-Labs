@@ -1,0 +1,19 @@
+module Main begin
+    public void main() begin
+        mut int number;
+        mut bool flag;
+        mut char letter;
+        mut float ratio;
+        mut double measure;
+        input number;
+        input flag;
+        input letter;
+        input ratio;
+        input measure;
+        output number;
+        output flag;
+        output letter;
+        output ratio;
+        output measure;
+    end
+end
