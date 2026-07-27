@@ -1,0 +1,5 @@
+module Main begin
+    public int value(int x) begin return x; end
+    public float value(int x) begin return 1.0; end
+    public void main() begin end
+end

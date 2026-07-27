@@ -1,0 +1,7 @@
+module Main begin
+    private int value;
+    public void main() begin
+        this.value = 1;
+        this.value = 2;
+    end
+end

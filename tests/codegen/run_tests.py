@@ -57,6 +57,7 @@ POSITIVE_CASES = (
     PositiveCase("input", ROOT / "tests" / "codegen" / "cases" / "input.mol", ROOT / "tests" / "codegen" / "expected" / "input.txt", "42 true Z 1.5 2.25\n"),
     PositiveCase("reference_overload_specificity", ROOT / "tests" / "codegen" / "cases" / "reference_overload_specificity.mol", ROOT / "tests" / "codegen" / "expected" / "reference_overload_specificity.txt"),
     PositiveCase("jasmin_reserved_identifiers", ROOT / "tests" / "codegen" / "cases" / "jasmin_reserved_identifiers.mol", ROOT / "tests" / "codegen" / "expected" / "jasmin_reserved_identifiers.txt"),
+    PositiveCase("initialized_after_if_else", ROOT / "tests" / "regression" / "valid" / "initialized_after_if_else.mol", ROOT / "tests" / "regression" / "expected" / "initialized_after_if_else.txt"),
 )
 
 NEGATIVE_CASES = (
@@ -74,6 +75,10 @@ NEGATIVE_CASES = (
     NegativeCase("reduced_override_visibility", ROOT / "tests" / "codegen" / "invalid" / "reduced_override_visibility.mol", "cannot reduce the visibility"),
     NegativeCase("incompatible_override_return", ROOT / "tests" / "codegen" / "invalid" / "incompatible_override_return.mol", "must keep inherited return type"),
     NegativeCase("branch_local_scope", ROOT / "tests" / "codegen" / "invalid" / "branch_local_scope.mol", "Unknown field 'hidden'"),
+    NegativeCase("immutable_field_reassignment", ROOT / "tests" / "regression" / "invalid" / "immutable_field_reassignment.mol", "Cannot modify immutable field value"),
+    NegativeCase("return_type_only_overload", ROOT / "tests" / "regression" / "invalid" / "return_type_only_overload.mol", "value already defined"),
+    NegativeCase("uninitialized_after_if", ROOT / "tests" / "regression" / "invalid" / "uninitialized_after_if.mol", "x is uninitialized"),
+    NegativeCase("uninitialized_after_while", ROOT / "tests" / "regression" / "invalid" / "uninitialized_after_while.mol", "x is uninitialized"),
 )
 
 BRANCH_PATTERN = re.compile(

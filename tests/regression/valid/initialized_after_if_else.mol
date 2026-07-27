@@ -1,0 +1,12 @@
+module Main begin
+    public void main() begin
+        mut int x;
+        bool flag = true;
+        if (flag) begin
+            x = 1;
+        end else begin
+            x = 2;
+        end
+        output x;
+    end
+end
