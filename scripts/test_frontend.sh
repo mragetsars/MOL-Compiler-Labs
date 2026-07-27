@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-"$ROOT/scripts/build.sh" >/dev/null
+bash "$ROOT/scripts/build.sh" >/dev/null
 CP="$ROOT/build/classes:$ROOT/.tools/antlr-4.13.1-complete.jar"
 
 ast_pass=0

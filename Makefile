@@ -1,3 +1,5 @@
+BASH ?= bash
+
 .PHONY: help setup generate build run parse ast check compile assemble test verify lint clean all
 
 help:
@@ -18,13 +20,13 @@ help:
 	  'make all               Run lint and full verification'
 
 setup:
-	./scripts/setup.sh
+	$(BASH) scripts/setup.sh
 
 generate:
-	./scripts/generate_parser.sh
+	$(BASH) scripts/generate_parser.sh
 
 build:
-	./scripts/build.sh
+	$(BASH) scripts/build.sh
 
 parse: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
@@ -40,25 +42,25 @@ check: build
 
 compile: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	./scripts/compile.sh "$(FILE)" "$(or $(OUT),build/generated)"
+	$(BASH) scripts/compile.sh "$(FILE)" "$(or $(OUT),build/generated)"
 
 assemble:
-	./scripts/assemble.sh "$(or $(OUT),build/generated)"
+	$(BASH) scripts/assemble.sh "$(or $(OUT),build/generated)"
 
 run:
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	./scripts/run.sh "$(FILE)" "$(or $(OUT),build/run)"
+	$(BASH) scripts/run.sh "$(FILE)" "$(or $(OUT),build/run)"
 
 test:
-	./scripts/test.sh
+	$(BASH) scripts/test.sh
 
 verify:
-	./scripts/verify.sh
+	$(BASH) scripts/verify.sh
 
 lint:
-	./scripts/lint.sh
+	$(BASH) scripts/lint.sh
 
 clean:
-	./scripts/clean.sh
+	$(BASH) scripts/clean.sh
 
 all: lint verify

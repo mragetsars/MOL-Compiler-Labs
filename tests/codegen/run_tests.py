@@ -120,7 +120,7 @@ def build_compiler() -> None:
     if os.name == "nt":
         run(["cmd", "/c", str(ROOT / "scripts" / "build.bat")])
     else:
-        run([str(ROOT / "scripts" / "build.sh")])
+        run(["bash", str(ROOT / "scripts" / "build.sh")])
     if not (BUILD_CLASSES / "mol" / "cli" / "MolCompiler.class").is_file():
         raise TestFailure("Build did not produce mol/cli/MolCompiler.class")
 

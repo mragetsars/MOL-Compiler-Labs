@@ -1,15 +1,12 @@
 # MOL Compiler Labs
 
-> **Compiler Design — Spring 2026 — Four-phase educational compiler project**
+> Compiler Design – University of Tehran – Department of Electrical & Computer Engineering
 
-![Java](https://img.shields.io/badge/Java-17%2B-007396?logo=openjdk&logoColor=white)
-![ANTLR](https://img.shields.io/badge/ANTLR-4.13.1-EF7B4D)
-![Status](https://img.shields.io/badge/status-completed%20with%20limitations-yellow)
-[![CI](https://github.com/mragetsars/MOL-Compiler-Labs/actions/workflows/ci.yml/badge.svg)](https://github.com/mragetsars/MOL-Compiler-Labs/actions/workflows/ci.yml)
+![Language](https://img.shields.io/badge/Language-Java%2017%2B-blue) ![Tool](https://img.shields.io/badge/Tool-ANTLR%204.13.1%20%7C%20Jasmin-orange) ![Status](https://img.shields.io/badge/Status-Completed%20with%20Limitations-yellow) [![CI](https://github.com/mragetsars/MOL-Compiler-Labs/actions/workflows/ci.yml/badge.svg)](https://github.com/mragetsars/MOL-Compiler-Labs/actions/workflows/ci.yml)
 
 ## Overview
 
-MOL Compiler Labs is a cumulative implementation of a small object-oriented language compiler developed through four course assignments. The project begins with ANTLR-based lexical and syntax analysis, adds a typed abstract syntax tree, performs name and type analysis, and emits Jasmin assembly that is assembled and executed on the JVM.
+This repository contains **MOL Compiler Labs**, a cumulative Java implementation of a compiler for the MOL object-oriented language, built with ANTLR and targeting the JVM through Jasmin assembly. This project was developed through the *First, Second, Third, and Fourth Computer Assignments* for the *Compiler Design* course at the University of Tehran.
 
 The `main` branch contains the integrated compiler rather than four duplicated source trees. Historical completion points are preserved as annotated Git tags, so each assignment can be inspected independently without making the current codebase ambiguous. The final pipeline rejects syntax and semantic errors before any output is committed, then generates one JVM class per MOL `module` or `struct`.
 
