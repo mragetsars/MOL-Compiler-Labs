@@ -1,7 +1,21 @@
-.PHONY: help setup generate build run parse ast check compile assemble test verify clean all
+.PHONY: help setup generate build run parse ast check compile assemble test verify lint clean all
 
 help:
-	@printf '%s\n' 'make setup   Prepare external tools' 'make generate Generate ANTLR sources' 'make build   Compile the compiler' 'make parse FILE=path Validate syntax' 'make ast FILE=path Print the AST summary' 'make check FILE=path Run semantic analysis' 'make compile FILE=path Generate Jasmin source' 'make run FILE=path Compile and execute on the JVM' 'make test    Run the complete regression suite' 'make verify  Require Jasmin/JVM integration tests' 'make clean   Remove generated files'
+	@printf '%s\n' \
+	  'make setup             Validate tools and prepare ANTLR' \
+	  'make generate          Generate lexer and parser sources' \
+	  'make build             Compile Java sources and create the compiler JAR' \
+	  'make parse FILE=path   Validate MOL syntax' \
+	  'make ast FILE=path     Print the assignment AST summary' \
+	  'make check FILE=path   Run semantic analysis' \
+	  'make compile FILE=path Generate Jasmin source (OUT=directory optional)' \
+	  'make assemble          Assemble Jasmin files (OUT=directory optional)' \
+	  'make run FILE=path     Compile, assemble, verify, and execute a program' \
+	  'make test              Run fast and available integration tests' \
+	  'make verify            Require full Jasmin/JVM integration verification' \
+	  'make lint              Run shell, Python, whitespace, and javac checks' \
+	  'make clean             Remove generated files safely' \
+	  'make all               Run lint and full verification'
 
 setup:
 	./scripts/setup.sh
@@ -14,15 +28,15 @@ build:
 
 parse: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	java -cp build/classes:.tools/antlr-4.13.1-complete.jar mol.cli.MolCompiler --parse-only "$(FILE)"
+	java -jar build/mol-compiler.jar --parse-only "$(FILE)"
 
 ast: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	java -cp build/classes:.tools/antlr-4.13.1-complete.jar mol.cli.MolCompiler --print-ast "$(FILE)"
+	java -jar build/mol-compiler.jar --print-ast "$(FILE)"
 
 check: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	java -cp build/classes:.tools/antlr-4.13.1-complete.jar mol.cli.MolCompiler --check "$(FILE)"
+	java -jar build/mol-compiler.jar --check "$(FILE)"
 
 compile: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
@@ -39,9 +53,12 @@ test:
 	./scripts/test.sh
 
 verify:
-	python3 tests/codegen/run_tests.py --require-jasmin
+	./scripts/verify.sh
+
+lint:
+	./scripts/lint.sh
 
 clean:
 	./scripts/clean.sh
 
-all: build verify
+all: lint verify

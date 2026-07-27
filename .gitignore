@@ -4,7 +4,12 @@ out/
 codeGenOutput/
 *.class
 *.jar
+*.j
 *.log
 .DS_Store
+Thumbs.db
 .vscode/
 .idea/
+*.iml
+__pycache__/
+*.py[cod]
