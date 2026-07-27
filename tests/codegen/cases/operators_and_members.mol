@@ -1,5 +1,5 @@
 struct Inner begin
-    public int value;
+    public mut int value;
 end
 
 struct Outer begin

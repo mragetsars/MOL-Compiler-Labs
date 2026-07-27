@@ -1,5 +1,5 @@
 struct Point begin
-    public int x;
+    public mut int x;
     public int y;
 
     public int sum() begin

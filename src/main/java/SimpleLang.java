@@ -18,7 +18,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Command-line entry point for the phase-four MOL compiler. */
+/** Command-line entry point for the integrated MOL compiler. */
 public final class SimpleLang {
     private SimpleLang() {}
 
@@ -49,7 +49,7 @@ public final class SimpleLang {
         Path source = Paths.get(args[sourceIndex]).toAbsolutePath().normalize();
         Path output = remaining == 2
                 ? Paths.get(args[sourceIndex + 1]).toAbsolutePath().normalize()
-                : Paths.get("codeGenOutput").toAbsolutePath().normalize();
+                : Paths.get("build/generated/jasmin").toAbsolutePath().normalize();
 
         try {
             ParseResult result = parse(source);
@@ -65,11 +65,20 @@ public final class SimpleLang {
                 new PrintVisitor().visit(result.program());
                 return 0;
             }
+
+            SemanticAnalyzer analyzer = new SemanticAnalyzer(result.program());
+            analyzer.analyze();
+            List<String> diagnostics = analyzer.getDiagnosticMessages();
             if (mode.equals("--check")) {
-                SemanticAnalyzer analyzer = new SemanticAnalyzer(result.program());
-                analyzer.analyze();
-                analyzer.printDiagnostics();
-                return analyzer.hasErrors() ? 1 : 0;
+                diagnostics.forEach(System.out::println);
+            } else {
+                diagnostics.forEach(System.err::println);
+            }
+            if (analyzer.hasErrors()) {
+                return 1;
+            }
+            if (mode.equals("--check")) {
+                return 0;
             }
 
             CodeGenerator generator = new CodeGenerator(output);

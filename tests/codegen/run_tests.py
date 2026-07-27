@@ -61,13 +61,13 @@ POSITIVE_CASES = (
 
 NEGATIVE_CASES = (
     NegativeCase("missing_return", ROOT / "tests" / "codegen" / "invalid" / "missing_return.mol", "may finish without returning"),
-    NegativeCase("unknown_variable", ROOT / "tests" / "codegen" / "invalid" / "unknown_variable.mol", "Unknown field 'missing'"),
-    NegativeCase("non_boolean_condition", ROOT / "tests" / "codegen" / "invalid" / "non_boolean_condition.mol", "Boolean expression required"),
+    NegativeCase("unknown_variable", ROOT / "tests" / "codegen" / "invalid" / "unknown_variable.mol", "missing not declared"),
+    NegativeCase("non_boolean_condition", ROOT / "tests" / "codegen" / "invalid" / "non_boolean_condition.mol", "Condition type must be bool"),
     NegativeCase("break_outside_loop", ROOT / "tests" / "codegen" / "invalid" / "break_outside_loop.mol", "break may only be used inside a loop"),
-    NegativeCase("constructor_arity", ROOT / "tests" / "codegen" / "invalid" / "constructor_arity.mol", "received 1 argument"),
-    NegativeCase("private_method_access", ROOT / "tests" / "codegen" / "invalid" / "private_method_access.mol", "No compatible method Secret.hidden"),
+    NegativeCase("constructor_arity", ROOT / "tests" / "codegen" / "invalid" / "constructor_arity.mol", "Constructor argument count mismatch"),
+    NegativeCase("private_method_access", ROOT / "tests" / "codegen" / "invalid" / "private_method_access.mol", "hidden is private"),
     NegativeCase("ambiguous_extra_include", ROOT / "tests" / "codegen" / "invalid" / "ambiguous_extra_include.mol", "Ambiguous method"),
-    NegativeCase("incompatible_assignment", ROOT / "tests" / "codegen" / "invalid" / "incompatible_assignment.mol", "Cannot convert"),
+    NegativeCase("incompatible_assignment", ROOT / "tests" / "codegen" / "invalid" / "incompatible_assignment.mol", "Type mismatch in assignment"),
     NegativeCase("syntax_error", ROOT / "tests" / "codegen" / "invalid" / "syntax_error.mol", "Compilation failed due to syntax errors"),
     NegativeCase("empty_program", ROOT / "tests" / "codegen" / "invalid" / "empty_program.mol", "Program contains no module or struct declarations"),
     NegativeCase("duplicate_include", ROOT / "tests" / "codegen" / "invalid" / "duplicate_include.mol", "Duplicate module name in includes list"),
