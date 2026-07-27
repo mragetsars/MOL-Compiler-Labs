@@ -1,0 +1,13 @@
+* text=auto
+*.java text eol=lf
+*.g4 text eol=lf
+*.mol text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.jar binary

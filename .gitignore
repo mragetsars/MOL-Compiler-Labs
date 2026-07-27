@@ -1,0 +1,10 @@
+.tools/
+build/
+out/
+codeGenOutput/
+*.class
+*.jar
+*.log
+.DS_Store
+.vscode/
+.idea/
