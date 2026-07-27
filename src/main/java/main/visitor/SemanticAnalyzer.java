@@ -225,6 +225,56 @@ public class SemanticAnalyzer extends Visitor<Void> {
         }
     }
 
+    private boolean isAssignable(TypeInfo source, TypeInfo target) {
+        return conversionCost(source, target) != Integer.MAX_VALUE;
+    }
+
+    private int conversionCost(TypeInfo source, TypeInfo target) {
+        if (source == null || target == null || source.isError || target.isError) {
+            return 0;
+        }
+        if (source.equals(target)) {
+            return 0;
+        }
+        if (source.equals(CHAR_TYPE) && target.equals(INT_TYPE)) {
+            return 1;
+        }
+        if ((source.equals(INT_TYPE) || source.equals(CHAR_TYPE)) && target.equals(FLOAT_TYPE)) {
+            return source.equals(INT_TYPE) ? 1 : 2;
+        }
+        if ((source.equals(INT_TYPE) || source.equals(CHAR_TYPE)) && target.equals(DOUBLE_TYPE)) {
+            return source.equals(INT_TYPE) ? 2 : 3;
+        }
+        if (source.equals(FLOAT_TYPE) && target.equals(DOUBLE_TYPE)) {
+            return 1;
+        }
+        if (!source.isPrimitive() && !target.isPrimitive()) {
+            return referenceConversionDistance(source.name, target.name);
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private int referenceConversionDistance(String sourceName, String targetName) {
+        if (Objects.equals(sourceName, targetName)) {
+            return 0;
+        }
+        int distance = 0;
+        String current = sourceName;
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        while (current != null && seen.add(current)) {
+            TypeDef typeDef = types.get(current);
+            if (typeDef == null || typeDef.includes().isEmpty()) {
+                break;
+            }
+            current = typeDef.includes().get(0);
+            distance++;
+            if (Objects.equals(current, targetName)) {
+                return distance;
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
     private void validateConstructorCall(ConstructorCall constructorCall) {
         if (constructorCall == null) {
             return;
@@ -233,6 +283,73 @@ public class SemanticAnalyzer extends Visitor<Void> {
         if (!types.containsKey(typeName)) {
             addError(constructorCall.getLine(), typeName + " not declared");
         }
+    }
+
+    private ConstructorCall constructorAlternative(MethodCall methodCall) {
+        if (methodCall == null || methodCall.getInstance() != null || methodCall.getCallee() == null) {
+            return null;
+        }
+        String name = methodCall.getCallee().getName();
+        if (!types.containsKey(name)) {
+            return null;
+        }
+        ConstructorCall constructor = new ConstructorCall(new Identifier(name));
+        constructor.setLine(methodCall.getLine());
+        for (Expression argument : methodCall.getArguments()) {
+            constructor.addArgument(argument);
+        }
+        return constructor;
+    }
+
+    private TypeInfo evaluateConstructorExpression(ConstructorCall constructorCall) {
+        validateConstructorCall(constructorCall);
+        String typeName = constructorCall.getName().getName();
+        TypeDef typeDef = types.get(typeName);
+        ArrayList<TypeInfo> argumentTypes = new ArrayList<>();
+        for (Expression argument : constructorCall.getArguments()) {
+            argumentTypes.add(evalExpression(argument, ReadContext.VALUE));
+        }
+        if (typeDef == null) {
+            return ERROR_TYPE;
+        }
+        List<FieldSymbol> fields = allFields(typeDef);
+        if (!argumentTypes.isEmpty() && argumentTypes.size() != fields.size()) {
+            addError(constructorCall.getLine(), "Constructor argument count mismatch for " + typeName
+                    + ". Expected 0 or " + fields.size() + ", got " + argumentTypes.size());
+            return TypeInfo.user(typeName);
+        }
+        if (argumentTypes.size() == fields.size()) {
+            for (int i = 0; i < fields.size(); i++) {
+                TypeInfo actual = argumentTypes.get(i);
+                TypeInfo expected = fields.get(i).type;
+                if (!actual.isError && !isAssignable(actual, expected)) {
+                    addError(constructorCall.getLine(), "Constructor argument " + (i + 1)
+                            + " of " + typeName + " has type " + actual + ", expected " + expected);
+                }
+            }
+        }
+        return TypeInfo.user(typeName);
+    }
+
+    private Map<String, Boolean> constructorFieldState(ConstructorCall constructorCall) {
+        TypeDef typeDef = types.get(constructorCall.getName().getName());
+        if (typeDef == null) {
+            return null;
+        }
+        LinkedHashMap<String, Boolean> result = new LinkedHashMap<>(freshFieldMap(typeDef, false));
+        List<FieldSymbol> fields = allFields(typeDef);
+        if (constructorCall.getArguments().size() == fields.size()) {
+            for (int i = 0; i < fields.size(); i++) {
+                result.put(fields.get(i).key(), true);
+                TypeInfo argumentType = typeOfExpressionWithoutDiagnostics(constructorCall.getArguments().get(i));
+                Map<String, Boolean> nested = objectFieldStateOfExpression(
+                        constructorCall.getArguments().get(i), argumentType);
+                if (nested != null) {
+                    result.putAll(nested);
+                }
+            }
+        }
+        return result;
     }
 
     // ---------------------------------------------------------------------
@@ -276,6 +393,7 @@ public class SemanticAnalyzer extends Visitor<Void> {
         previousSummarySnapshot = null;
         scopes = new ArrayDeque<>();
         state = AnalysisState.forMethod(method, false);
+        initializeDeclaredFieldState(currentOwner);
         pushScope();
         for (VarSymbol parameter : method.parameters) {
             declareParameterForAnalysis(parameter);
@@ -331,6 +449,7 @@ public class SemanticAnalyzer extends Visitor<Void> {
         currentMethod = method;
         scopes = new ArrayDeque<>();
         state = AnalysisState.forMethod(method, method.name.equals("main"));
+        initializeDeclaredFieldState(currentOwner);
 
         pushScope();
         for (VarSymbol parameter : method.parameters) {
@@ -403,68 +522,69 @@ public class SemanticAnalyzer extends Visitor<Void> {
         }
 
         boolean initialized = false;
+        TypeInfo initializerType = null;
         if (var.getConstructorCall() != null) {
             initialized = true;
-            evaluateConstructorForVariable(var.getConstructorCall(), name, type);
+            initializerType = evaluateConstructorForVariable(var.getConstructorCall(), name, type);
         } else if (initial != null) {
-            TypeInfo sourceType = evalExpression(initial, ReadContext.VALUE);
-            if (!type.isError && !sourceType.isError && !type.equals(sourceType)) {
-                addError(initial.getLine(), "Type mismatch in assignment. Cannot assign " + sourceType + " to " + type);
+            initializerType = evalExpression(initial, ReadContext.VALUE);
+            if (!type.isError && !initializerType.isError && !isAssignable(initializerType, type)) {
+                addError(initial.getLine(), "Type mismatch in assignment. Cannot assign "
+                        + initializerType + " to " + type);
             }
             initialized = true;
         } else if (!type.isPrimitive()) {
             initialized = true;
         }
 
-        VarSymbol symbol = new VarSymbol(name, type, var.getIsMutable(), initialized, var.getLine(), false, null);
+        VarSymbol symbol = new VarSymbol(name, type, var.getIsMutable(), initialized,
+                var.getLine(), false, null);
         current.locals.put(name, symbol);
-        if (!type.isPrimitive() && var.getConstructorCall() == null) {
-            initializeObjectFieldsForVariable(symbol, false);
+        if (!type.isPrimitive()) {
+            state.objectInitializedFields.putIfAbsent(name,
+                    freshFieldMap(types.get(type.name), false));
+            if (initial != null && initializerType != null) {
+                markObjectFieldsAfterObjectAssignment(name, type, initial, initializerType);
+            }
         }
     }
 
-    private void evaluateConstructorForVariable(ConstructorCall constructorCall, String variableName, TypeInfo targetType) {
+    private TypeInfo evaluateConstructorForVariable(
+            ConstructorCall constructorCall, String variableName, TypeInfo targetType) {
         if (constructorCall == null) {
-            return;
+            return ERROR_TYPE;
         }
-        String typeName = constructorCall.getName().getName();
-        TypeDef typeDef = types.get(typeName);
-        if (typeDef == null) {
-            if (!summaryMode) {
-                addError(constructorCall.getLine(), typeName + " not declared");
-            }
-            for (Expression argument : constructorCall.getArguments()) {
-                evalExpression(argument, ReadContext.VALUE);
-            }
-            return;
+        TypeInfo sourceType = evaluateConstructorExpression(constructorCall);
+        if (!targetType.isError && !sourceType.isError && !isAssignable(sourceType, targetType)) {
+            addError(constructorCall.getLine(), "Type mismatch in assignment. Cannot assign "
+                    + sourceType + " to " + targetType);
         }
-        for (Expression argument : constructorCall.getArguments()) {
-            evalExpression(argument, ReadContext.VALUE);
+        Map<String, Boolean> objectState = constructorFieldState(constructorCall);
+        if (objectState != null) {
+            state.objectInitializedFields.put(variableName, objectState);
         }
-        if (!targetType.isError && !targetType.equals(TypeInfo.user(typeName))) {
-            if (!summaryMode) {
-                addError(constructorCall.getLine(), "Type mismatch in assignment. Cannot assign " + typeName + " to " + targetType);
-            }
-        }
+        return sourceType;
+    }
 
-        Map<String, Boolean> objectState = freshFieldMap(typeDef, false);
-        List<FieldSymbol> fields = allFields(typeDef);
-        int n = Math.min(fields.size(), constructorCall.getArguments().size());
-        for (int i = 0; i < n; i++) {
-            objectState.put(fields.get(i).key(), true);
+    private void initializeDeclaredFieldState(TypeDef owner) {
+        if (state == null || owner == null) {
+            return;
         }
-        MethodSymbol init = selectMethod(typeDef, "init", constructorCall.getArguments(), constructorCall.getLine(), true);
-        if (init != null) {
-            for (String preRead : init.summary.readBeforeInit) {
-                if (!objectState.getOrDefault(preRead, false) && !summaryMode) {
-                    addError(constructorCall.getLine(), fieldNameFromKey(preRead) + " is uninitialized");
+        for (FieldSymbol field : allFields(owner)) {
+            ConstructorCall constructorCall = field.varAst.getConstructorCall();
+            if (constructorCall == null) {
+                continue;
+            }
+            state.thisInitializedFields.add(field.key());
+            Map<String, Boolean> nested = constructorFieldState(constructorCall);
+            if (nested != null) {
+                for (Map.Entry<String, Boolean> entry : nested.entrySet()) {
+                    if (Boolean.TRUE.equals(entry.getValue())) {
+                        state.thisInitializedFields.add(entry.getKey());
+                    }
                 }
             }
-            for (String assigned : init.summary.assignedOnExit) {
-                objectState.put(assigned, true);
-            }
         }
-        state.objectInitializedFields.put(variableName, objectState);
     }
 
     private void initializeObjectFieldsForVariable(VarSymbol variable, boolean allInitialized) {
@@ -480,6 +600,9 @@ public class SemanticAnalyzer extends Visitor<Void> {
 
     private Map<String, Boolean> freshFieldMap(TypeDef typeDef, boolean init) {
         LinkedHashMap<String, Boolean> result = new LinkedHashMap<>();
+        if (typeDef == null) {
+            return result;
+        }
         for (FieldSymbol field : allFields(typeDef)) {
             result.put(field.key(), init);
         }
@@ -526,7 +649,7 @@ public class SemanticAnalyzer extends Visitor<Void> {
         TypeInfo source = evalExpression(stmt.getRight(), ReadContext.VALUE);
         LocationTarget target = resolveLocationForAssignment(stmt.getLeft());
         boolean typeMismatch = false;
-        if (target.type != null && !target.type.isError && !source.isError && !target.type.equals(source)) {
+        if (target.type != null && !target.type.isError && !source.isError && !isAssignable(source, target.type)) {
             addError(stmt.getLine(), "Type mismatch in assignment. Cannot assign " + source + " to " + target.type);
             typeMismatch = true;
         }
@@ -540,7 +663,10 @@ public class SemanticAnalyzer extends Visitor<Void> {
             }
         }
         if (target.field != null) {
-            markFieldInitialized(target.field.key());
+            if (!typeMismatch && !target.field.mutable && isFieldInitialized(target)) {
+                addError(stmt.getLine(), "Cannot modify immutable field " + target.field.name);
+            }
+            markFieldInitialized(target);
         }
     }
 
@@ -550,15 +676,20 @@ public class SemanticAnalyzer extends Visitor<Void> {
             return;
         }
         Map<String, Boolean> objectState = state.objectInitializedFields.computeIfAbsent(varName, k -> freshFieldMap(typeDef, false));
-        if (sourceType.isError || !sourceType.equals(targetType)) {
+        if (sourceType.isError || !isAssignable(sourceType, targetType)) {
             return;
         }
 
         Map<String, Boolean> sourceState = objectFieldStateOfExpression(sourceExpr, sourceType);
         if (sourceState != null) {
+            LinkedHashMap<String, Boolean> merged = new LinkedHashMap<>();
             for (String key : objectState.keySet()) {
-                objectState.put(key, sourceState.getOrDefault(key, false));
+                merged.put(key, sourceState.getOrDefault(key, false));
             }
+            for (Map.Entry<String, Boolean> entry : sourceState.entrySet()) {
+                merged.putIfAbsent(entry.getKey(), entry.getValue());
+            }
+            state.objectInitializedFields.put(varName, merged);
             return;
         }
 
@@ -576,6 +707,15 @@ public class SemanticAnalyzer extends Visitor<Void> {
         }
         if (expr instanceof ParanthesisExpr) {
             return objectFieldStateOfExpression(((ParanthesisExpr) expr).getExpression(), sourceType);
+        }
+        if (expr instanceof ConstructorCall) {
+            return constructorFieldState((ConstructorCall) expr);
+        }
+        if (expr instanceof MethodCall) {
+            ConstructorCall constructor = constructorAlternative((MethodCall) expr);
+            if (constructor != null) {
+                return constructorFieldState(constructor);
+            }
         }
         if (expr instanceof SimpleLoc) {
             VarSymbol sourceLocal = resolveLocal(((SimpleLoc) expr).getId().getName());
@@ -600,7 +740,7 @@ public class SemanticAnalyzer extends Visitor<Void> {
     private void analyzeReturn(ReturnStmt stmt) {
         TypeInfo actual = stmt.getValue() == null ? VOID_TYPE : evalExpression(stmt.getValue(), ReadContext.VALUE);
         TypeInfo expected = currentMethod == null ? VOID_TYPE : currentMethod.returnType;
-        if (!expected.isError && !actual.isError && !expected.equals(actual)) {
+        if (!expected.isError && !actual.isError && !isAssignable(actual, expected)) {
             addError(stmt.getLine(), "Return type mismatch. Expected " + expected + ", got " + actual);
         }
     }
@@ -611,14 +751,19 @@ public class SemanticAnalyzer extends Visitor<Void> {
             addError(stmt.getLine(), "Condition type must be bool");
         }
         AnalysisState before = state.copy();
+        IdentityHashMap<VarSymbol, Boolean> localsBefore = snapshotLocalInitialization();
         analyzeStatement(stmt.getThenBranch());
         AnalysisState thenState = state.copy();
+        IdentityHashMap<VarSymbol, Boolean> localsThen = snapshotLocalInitialization();
         state = before.copy();
+        restoreLocalInitialization(localsBefore);
         if (stmt.getElseBranch() != null) {
             analyzeStatement(stmt.getElseBranch());
         }
         AnalysisState elseState = state.copy();
+        IdentityHashMap<VarSymbol, Boolean> localsElse = snapshotLocalInitialization();
         state = AnalysisState.mergeAfterIf(before, thenState, elseState, stmt.getElseBranch() != null);
+        mergeLocalInitialization(localsBefore, localsThen, localsElse, stmt.getElseBranch() != null);
     }
 
     private void analyzeWhile(WhileStmt stmt) {
@@ -627,8 +772,10 @@ public class SemanticAnalyzer extends Visitor<Void> {
             addError(stmt.getLine(), "Condition type must be bool");
         }
         AnalysisState before = state.copy();
+        IdentityHashMap<VarSymbol, Boolean> localsBefore = snapshotLocalInitialization();
         analyzeStatement(stmt.getBody());
         state = before;
+        restoreLocalInitialization(localsBefore);
     }
 
     private void analyzeFor(ForStmt stmt) {
@@ -643,11 +790,13 @@ public class SemanticAnalyzer extends Visitor<Void> {
             }
         }
         AnalysisState beforeBody = state.copy();
+        IdentityHashMap<VarSymbol, Boolean> localsBeforeBody = snapshotLocalInitialization();
         analyzeStatement(stmt.getBody());
         for (AssignStmt updater : stmt.getUpdaters()) {
             analyzeAssignment(updater);
         }
         state = beforeBody;
+        restoreLocalInitialization(localsBeforeBody);
         popScope();
     }
 
@@ -660,7 +809,10 @@ public class SemanticAnalyzer extends Visitor<Void> {
             target.local.initialized = true;
         }
         if (target.field != null) {
-            markFieldInitialized(target.field.key());
+            if (!target.field.mutable && isFieldInitialized(target)) {
+                addError(stmt.getLine(), "Cannot modify immutable field " + target.field.name);
+            }
+            markFieldInitialized(target);
         }
     }
 
@@ -690,15 +842,14 @@ public class SemanticAnalyzer extends Visitor<Void> {
             return resolveLocationForRead((Location) expr).type;
         }
         if (expr instanceof MethodCall) {
+            ConstructorCall constructor = constructorAlternative((MethodCall) expr);
+            if (constructor != null) {
+                return evaluateConstructorExpression(constructor);
+            }
             return evalMethodCall((MethodCall) expr, context);
         }
         if (expr instanceof ConstructorCall) {
-            ConstructorCall constructorCall = (ConstructorCall) expr;
-            validateConstructorCall(constructorCall);
-            for (Expression argument : constructorCall.getArguments()) {
-                evalExpression(argument, ReadContext.VALUE);
-            }
-            return types.containsKey(constructorCall.getName().getName()) ? TypeInfo.user(constructorCall.getName().getName()) : ERROR_TYPE;
+            return evaluateConstructorExpression((ConstructorCall) expr);
         }
         if (expr instanceof ParanthesisExpr) {
             return evalExpression(((ParanthesisExpr) expr).getExpression(), context);
@@ -817,40 +968,68 @@ public class SemanticAnalyzer extends Visitor<Void> {
         }
 
         MethodSymbol sameCount = null;
+        MethodSymbol best = null;
+        int bestCost = Integer.MAX_VALUE;
+        boolean ambiguous = false;
         for (MethodSymbol candidate : candidates) {
-            if (candidate.parameters.size() == argTypes.size()) {
+            if (candidate.parameters.size() != argTypes.size()) {
+                continue;
+            }
+            if (sameCount == null) {
                 sameCount = candidate;
-                boolean allMatch = true;
-                for (int i = 0; i < argTypes.size(); i++) {
-                    if (!argTypes.get(i).isError && !candidate.parameters.get(i).type.equals(argTypes.get(i))) {
-                        allMatch = false;
-                        break;
-                    }
+            }
+            int cost = 0;
+            boolean compatible = true;
+            for (int i = 0; i < argTypes.size(); i++) {
+                int itemCost = conversionCost(argTypes.get(i), candidate.parameters.get(i).type);
+                if (itemCost == Integer.MAX_VALUE) {
+                    compatible = false;
+                    break;
                 }
-                if (allMatch) {
-                    if (candidate.isPrivate && !isPrivateAccessAllowed(candidate.owner, receiver)) {
-                        if (emitDiagnostics && !summaryMode) {
-                            addError(call.getLine(), candidate.name + " is private");
-                        }
-                    }
-                    return new MethodResolution(candidate, receiver);
+                cost += itemCost;
+            }
+            if (!compatible) {
+                continue;
+            }
+            if (cost < bestCost) {
+                best = candidate;
+                bestCost = cost;
+                ambiguous = false;
+            } else if (cost == bestCost) {
+                ambiguous = true;
+            }
+        }
+
+        if (best != null && !ambiguous) {
+            if (best.isPrivate && !isPrivateAccessAllowed(best.owner, receiver)) {
+                if (emitDiagnostics && !summaryMode) {
+                    addError(call.getLine(), best.name + " is private");
                 }
             }
+            return new MethodResolution(best, receiver);
+        }
+        if (best != null) {
+            if (emitDiagnostics && !summaryMode) {
+                addError(call.getLine(), "Ambiguous overload for method " + methodName);
+            }
+            return new MethodResolution(best, receiver);
         }
 
         MethodSymbol expectedSource = sameCount != null ? sameCount : candidates.get(0);
         if (sameCount == null) {
             if (emitDiagnostics && !summaryMode) {
-                addError(call.getLine(), "Argument count mismatch for method " + methodName + ". Expected " + expectedSource.parameters.size() + ", got " + argTypes.size());
+                addError(call.getLine(), "Argument count mismatch for method " + methodName
+                        + ". Expected " + expectedSource.parameters.size() + ", got " + argTypes.size());
             }
             return new MethodResolution(expectedSource, receiver);
         }
         for (int i = 0; i < argTypes.size(); i++) {
             TypeInfo expected = sameCount.parameters.get(i).type;
             TypeInfo actual = argTypes.get(i);
-            if (!actual.isError && !expected.equals(actual)) {
+            if (!actual.isError && !isAssignable(actual, expected)) {
                 if (emitDiagnostics && !summaryMode) {
-                    addError(call.getLine(), "Argument type mismatch for method " + methodName + ", parameter " + (i + 1) + ". Expected " + expected + ", got " + actual);
+                    addError(call.getLine(), "Argument type mismatch for method " + methodName
+                            + ", parameter " + (i + 1) + ". Expected " + expected + ", got " + actual);
                 }
                 break;
             }
@@ -1025,20 +1204,32 @@ public class SemanticAnalyzer extends Visitor<Void> {
             argTypes.add(typeOfExpressionWithoutDiagnostics(arg));
         }
         MethodSymbol firstSameCount = null;
+        MethodSymbol best = null;
+        int bestCost = Integer.MAX_VALUE;
         for (MethodSymbol candidate : candidates) {
-            if (candidate.parameters.size() == argTypes.size()) {
-                firstSameCount = candidate;
-                boolean ok = true;
-                for (int i = 0; i < argTypes.size(); i++) {
-                    if (!argTypes.get(i).isError && !candidate.parameters.get(i).type.equals(argTypes.get(i))) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (ok) {
-                    return candidate;
-                }
+            if (candidate.parameters.size() != argTypes.size()) {
+                continue;
             }
+            if (firstSameCount == null) {
+                firstSameCount = candidate;
+            }
+            int cost = 0;
+            boolean ok = true;
+            for (int i = 0; i < argTypes.size(); i++) {
+                int itemCost = conversionCost(argTypes.get(i), candidate.parameters.get(i).type);
+                if (itemCost == Integer.MAX_VALUE) {
+                    ok = false;
+                    break;
+                }
+                cost += itemCost;
+            }
+            if (ok && cost < bestCost) {
+                best = candidate;
+                bestCost = cost;
+            }
+        }
+        if (best != null) {
+            return best;
         }
         if (emit && !summaryMode) {
             if (firstSameCount == null) {
@@ -1047,7 +1238,7 @@ public class SemanticAnalyzer extends Visitor<Void> {
                 for (int i = 0; i < argTypes.size(); i++) {
                     TypeInfo expected = firstSameCount.parameters.get(i).type;
                     TypeInfo actual = argTypes.get(i);
-                    if (!actual.isError && !expected.equals(actual)) {
+                    if (!actual.isError && !isAssignable(actual, expected)) {
                         addError(line, "Argument type mismatch for method " + name + ", parameter " + (i + 1) + ". Expected " + expected + ", got " + actual);
                         break;
                     }
@@ -1103,8 +1294,6 @@ public class SemanticAnalyzer extends Visitor<Void> {
             }
             if (use == LocationUse.READ) {
                 readThisField(field, loc.getLine());
-            } else {
-                markFieldInitialized(field.key());
             }
             return new LocationTarget(field.type, null, field, null);
         }
@@ -1206,13 +1395,6 @@ public class SemanticAnalyzer extends Visitor<Void> {
             if (finalMember) {
                 if (use == LocationUse.READ) {
                     readFieldOnReceiver(field, line, baseLocalName, ownerAccess && baseType == currentOwner);
-                } else {
-                    if (baseLocalName != null) {
-                        Map<String, Boolean> obj = state.objectInitializedFields.computeIfAbsent(baseLocalName, k -> freshFieldMap(baseType, false));
-                        obj.put(field.key(), true);
-                    } else if (ownerAccess || baseType == currentOwner) {
-                        markFieldInitialized(field.key());
-                    }
                 }
                 lastField = field;
             } else {
@@ -1286,9 +1468,69 @@ public class SemanticAnalyzer extends Visitor<Void> {
         }
     }
 
+    private boolean isFieldInitialized(LocationTarget target) {
+        if (state == null || target == null || target.field == null) {
+            return false;
+        }
+        if (target.baseLocalName != null) {
+            Map<String, Boolean> objectState = state.objectInitializedFields.get(target.baseLocalName);
+            return objectState != null && objectState.getOrDefault(target.field.key(), false);
+        }
+        return state.thisInitializedFields.contains(target.field.key());
+    }
+
+    private void markFieldInitialized(LocationTarget target) {
+        if (state == null || target == null || target.field == null) {
+            return;
+        }
+        if (target.baseLocalName != null) {
+            TypeDef root = null;
+            VarSymbol local = resolveLocal(target.baseLocalName);
+            if (local != null && !local.type.isPrimitive()) {
+                root = types.get(local.type.name);
+            }
+            TypeDef resolvedRoot = root;
+            Map<String, Boolean> objectState = state.objectInitializedFields.computeIfAbsent(
+                    target.baseLocalName, key -> freshFieldMap(resolvedRoot, false));
+            objectState.put(target.field.key(), true);
+        } else {
+            markFieldInitialized(target.field.key());
+        }
+    }
+
     private void markFieldInitialized(String key) {
         if (state != null) {
             state.thisInitializedFields.add(key);
+        }
+    }
+
+    private IdentityHashMap<VarSymbol, Boolean> snapshotLocalInitialization() {
+        IdentityHashMap<VarSymbol, Boolean> snapshot = new IdentityHashMap<>();
+        for (Scope scope : scopes) {
+            for (VarSymbol symbol : scope.locals.values()) {
+                snapshot.put(symbol, symbol.initialized);
+            }
+        }
+        return snapshot;
+    }
+
+    private void restoreLocalInitialization(IdentityHashMap<VarSymbol, Boolean> snapshot) {
+        for (Map.Entry<VarSymbol, Boolean> entry : snapshot.entrySet()) {
+            entry.getKey().initialized = entry.getValue();
+        }
+    }
+
+    private void mergeLocalInitialization(
+            IdentityHashMap<VarSymbol, Boolean> before,
+            IdentityHashMap<VarSymbol, Boolean> thenState,
+            IdentityHashMap<VarSymbol, Boolean> elseState,
+            boolean hasElse) {
+        for (Map.Entry<VarSymbol, Boolean> entry : before.entrySet()) {
+            VarSymbol symbol = entry.getKey();
+            boolean beforeValue = entry.getValue();
+            boolean thenValue = thenState.getOrDefault(symbol, beforeValue);
+            boolean elseValue = elseState.getOrDefault(symbol, beforeValue);
+            symbol.initialized = hasElse ? (thenValue && elseValue) : (beforeValue && thenValue);
         }
     }
 
@@ -1785,7 +2027,7 @@ public class SemanticAnalyzer extends Visitor<Void> {
             return result;
         }
         boolean sameSignature(MethodSymbol other) {
-            return name.equals(other.name) && returnType.equals(other.returnType) && parameterTypes().equals(other.parameterTypes());
+            return name.equals(other.name) && parameterTypes().equals(other.parameterTypes());
         }
     }
 
@@ -1908,6 +2150,8 @@ public class SemanticAnalyzer extends Visitor<Void> {
     }
 
     private final class ThisStateMap extends LinkedHashMap<String, Boolean> {
+        private static final long serialVersionUID = 1L;
+
         ThisStateMap(Map<String, Boolean> src) { super(src); }
         @Override public Boolean put(String key, Boolean value) {
             if (Boolean.TRUE.equals(value)) {
