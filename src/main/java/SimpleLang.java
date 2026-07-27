@@ -2,6 +2,7 @@ import main.ast.core.Program;
 import main.grammar.SimpleLangLexer;
 import main.grammar.SimpleLangParser;
 import main.visitor.PrintVisitor;
+import main.visitor.SemanticAnalyzer;
 import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.CharStream;
 import org.antlr.v4.runtime.CharStreams;
@@ -14,7 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Parser and AST command-line entry point for phase two. */
+/** Command-line entry point for parsing, AST inspection, and semantic analysis. */
 public final class SimpleLang {
     private SimpleLang() {}
 
@@ -26,13 +27,14 @@ public final class SimpleLang {
     }
 
     static int run(String[] args) {
-        String mode = args.length > 0 && args[0].startsWith("--") ? args[0] : "--print-ast";
-        int sourceIndex = mode.equals("--print-ast") && (args.length == 1 || !args[0].startsWith("--")) ? 0 : 1;
-        if (!(mode.equals("--parse-only") || mode.equals("--print-ast"))
+        String mode = args.length > 0 && args[0].startsWith("--") ? args[0] : "--check";
+        int sourceIndex = args.length > 0 && args[0].startsWith("--") ? 1 : 0;
+        if (!(mode.equals("--parse-only") || mode.equals("--print-ast") || mode.equals("--check"))
                 || args.length - sourceIndex != 1) {
-            System.err.println("Usage: java SimpleLang [--parse-only|--print-ast] <source.mol>");
+            System.err.println("Usage: java SimpleLang [--parse-only|--print-ast|--check] <source.mol>");
             return 2;
         }
+
         try {
             ParseResult result = parse(Path.of(args[sourceIndex]));
             if (!result.errors().isEmpty()) {
@@ -41,6 +43,13 @@ public final class SimpleLang {
             }
             if (mode.equals("--print-ast")) {
                 new PrintVisitor().visit(result.program());
+                return 0;
+            }
+            if (mode.equals("--check")) {
+                SemanticAnalyzer analyzer = new SemanticAnalyzer(result.program());
+                analyzer.analyze();
+                analyzer.printDiagnostics();
+                return analyzer.hasErrors() ? 1 : 0;
             }
             return 0;
         } catch (IOException exception) {
