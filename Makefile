@@ -14,15 +14,15 @@ build:
 
 parse: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	java -cp build/classes:.tools/antlr-4.13.1-complete.jar SimpleLang --parse-only "$(FILE)"
+	java -cp build/classes:.tools/antlr-4.13.1-complete.jar mol.cli.MolCompiler --parse-only "$(FILE)"
 
 ast: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	java -cp build/classes:.tools/antlr-4.13.1-complete.jar SimpleLang --print-ast "$(FILE)"
+	java -cp build/classes:.tools/antlr-4.13.1-complete.jar mol.cli.MolCompiler --print-ast "$(FILE)"
 
 check: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }
-	java -cp build/classes:.tools/antlr-4.13.1-complete.jar SimpleLang --check "$(FILE)"
+	java -cp build/classes:.tools/antlr-4.13.1-complete.jar mol.cli.MolCompiler --check "$(FILE)"
 
 compile: build
 	@test -n "$(FILE)" || { echo 'FILE is required' >&2; exit 2; }

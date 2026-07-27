@@ -10,7 +10,7 @@ while IFS= read -r -d '' source; do
     actual="$ROOT/build/tests/ast/$name.txt"
     expected="$ROOT/tests/ast/expected/$name.txt"
     mkdir -p "$(dirname "$actual")"
-    java -cp "$CP" SimpleLang --print-ast "$source" > "$actual"
+    java -cp "$CP" mol.cli.MolCompiler --print-ast "$source" > "$actual"
     diff -u "$expected" "$actual"
     echo "PASS ast: $name"
     ast_pass=$((ast_pass + 1))
@@ -25,7 +25,7 @@ while IFS= read -r -d '' source; do
     expected="$ROOT/tests/semantic/$group/expected/$name.txt"
     actual_file="$ROOT/build/tests/semantic/$group/$name.txt"
     mkdir -p "$(dirname "$actual_file")"
-    java -cp "$CP" SimpleLang --check "$source" > "$actual_file" 2>&1 || true
+    java -cp "$CP" mol.cli.MolCompiler --check "$source" > "$actual_file" 2>&1 || true
     expected_text="$(cat "$expected")"
     actual_text="$(cat "$actual_file")"
     if [[ "$actual_text" != "$expected_text" ]]; then

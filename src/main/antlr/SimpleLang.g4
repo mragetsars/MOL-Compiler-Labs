@@ -1,13 +1,13 @@
 grammar SimpleLang;
 @header {
-    package main.grammar;
-    import main.ast.core.*;
-    import main.ast.types.*;
-    import main.ast.declarations.*;
-    import main.ast.declarations.Module;
-    import main.ast.statements.*;
-    import main.ast.expressions.*;
-    import main.ast.expressions.literals.*;
+    package mol.grammar;
+    import mol.ast.core.*;
+    import mol.ast.types.*;
+    import mol.ast.declarations.*;
+    import mol.ast.declarations.Module;
+    import mol.ast.statements.*;
+    import mol.ast.expressions.*;
+    import mol.ast.expressions.literals.*;
 }
 
 program returns [Program programRet]

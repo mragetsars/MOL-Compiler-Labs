@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression suite for the SimpleLang phase-four code generator.
+"""Regression suite for the MOL compiler code generator.
 
 The suite always compiles the Java compiler, generates Jasmin for positive
 programs, checks structural invariants, and verifies diagnostic failures. If a
@@ -121,13 +121,13 @@ def build_compiler() -> None:
         run(["cmd", "/c", str(ROOT / "scripts" / "build.bat")])
     else:
         run([str(ROOT / "scripts" / "build.sh")])
-    if not (BUILD_CLASSES / "SimpleLang.class").is_file():
-        raise TestFailure("Build did not produce SimpleLang.class")
+    if not (BUILD_CLASSES / "mol" / "cli" / "MolCompiler.class").is_file():
+        raise TestFailure("Build did not produce mol/cli/MolCompiler.class")
 
 
 def compiler_command(source: Path, output: Path) -> list[str]:
     classpath = os.pathsep.join((str(BUILD_CLASSES), str(ANTLR_JAR)))
-    return ["java", "-cp", classpath, "SimpleLang", str(source), str(output)]
+    return ["java", "-cp", classpath, "mol.cli.MolCompiler", str(source), str(output)]
 
 
 def compile_positive_cases() -> dict[str, Path]:

@@ -12,5 +12,5 @@ LINT=(-Xlint:all)
 MAJOR="$(javac -version 2>&1 | awk '{print $2}' | cut -d. -f1)"
 if [[ "$MAJOR" =~ ^[0-9]+$ ]] && (( MAJOR >= 21 )); then LINT+=(-Xlint:-this-escape); fi
 javac -encoding UTF-8 "${LINT[@]}" -cp "$ANTLR" -d "$CLASSES" "${SOURCES[@]}"
-jar --create --file "$JAR" --main-class SimpleLang -C "$CLASSES" .
+jar --create --file "$JAR" --main-class mol.cli.MolCompiler -C "$CLASSES" .
 echo "Compiler jar: $JAR"
